@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SprintLens — Work Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0c0e13;
+    --surface: #13161e;
+    --surface2: #1a1e2a;
+    --border: #252a38;
+    --border2: #2e3446;
+    --text: #e8eaf2;
+    --muted: #6b7491;
+    --accent: #5b8af5;
+    --accent2: #7c5bf5;
+    --green: #2ecc8a;
+    --yellow: #f5c842;
+    --orange: #f58a2e;
+    --red: #f55b5b;
+    --red2: #ff3b3b;
+    --purple: #c45bf5;
+    --card-radius: 12px;
+    --font-display: 'Syne', sans-serif;
+    --font-body: 'Instrument Sans', sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* === HEADER === */
+  header {
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(12,14,19,0.92);
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-family: var(--font-display);
+    font-weight: 800;
+    font-size: 22px;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, #5b8af5, #c45bf5);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .logo span { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; -webkit-text-fill-color: var(--muted); }
+  nav { display: flex; gap: 4px; margin-left: auto; }
+  .tab {
+    padding: 7px 18px; border-radius: 8px; border: none; background: transparent;
+    color: var(--muted); font-family: var(--font-body); font-size: 14px; font-weight: 500;
+    cursor: pointer; transition: all .2s;
+  }
+  .tab:hover { color: var(--text); background: var(--surface2); }
+  .tab.active { color: var(--accent); background: rgba(91,138,245,0.12); }
+
+  .add-btn {
+    padding: 8px 20px; border-radius: 8px; border: none;
+    background: linear-gradient(135deg, #5b8af5, #7c5bf5);
+    color: #fff; font-family: var(--font-body); font-weight: 600; font-size: 14px;
+    cursor: pointer; transition: opacity .2s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .add-btn:hover { opacity: .85; }
+
+  /* === LAYOUT === */
+  main { display: flex; flex: 1; overflow: hidden; }
+
+  /* === SIDEBAR SUMMARY === */
+  .sidebar {
+    width: 280px; min-width: 280px; border-right: 1px solid var(--border);
+    padding: 24px 20px; display: flex; flex-direction: column; gap: 20px;
+    overflow-y: auto;
+  }
+  .sidebar-title { font-family: var(--font-display); font-weight: 700; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--card-radius);
+    padding: 16px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .stat-card .label { font-size: 11px; color: var(--muted); font-weight: 500; text-transform: uppercase; letter-spacing: .08em; }
+  .stat-card .value { font-family: var(--font-display); font-size: 28px; font-weight: 800; }
+  .stat-card .sub { font-size: 12px; color: var(--muted); }
+
+  .assignee-load { display: flex; flex-direction: column; gap: 10px; }
+  .assignee-row { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .assignee-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .avatar {
+    width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-family: var(--font-display); font-weight: 700; font-size: 11px; flex-shrink: 0;
+  }
+  .assignee-name { font-size: 13px; font-weight: 600; }
+  .task-count { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+  .load-bar-track { height: 5px; border-radius: 99px; background: var(--border2); }
+  .load-bar { height: 5px; border-radius: 99px; transition: width .4s; }
+  .load-label { display: flex; justify-content: space-between; margin-top: 4px; }
+  .load-text { font-size: 10px; font-family: var(--font-mono); color: var(--muted); }
+  .overloaded-badge {
+    font-size: 10px; font-weight: 700; background: rgba(245,91,91,0.15);
+    color: var(--red); border-radius: 4px; padding: 2px 6px;
+  }
+
+  /* === CONTENT === */
+  .content { flex: 1; overflow-y: auto; padding: 28px 32px; display: flex; flex-direction: column; gap: 24px; }
+
+  /* === FILTERS === */
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .filter-select, .filter-input {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 8px;
+    color: var(--text); font-family: var(--font-body); font-size: 13px; padding: 8px 12px;
+    outline: none; transition: border-color .2s;
+  }
+  .filter-select:focus, .filter-input:focus { border-color: var(--accent); }
+  .filter-input { min-width: 200px; }
+  .filter-input::placeholder { color: var(--muted); }
+
+  /* === ALERTS === */
+  .alerts-section { display: flex; flex-direction: column; gap: 8px; }
+  .alert-banner {
+    border-radius: 10px; padding: 12px 16px; display: flex; align-items: center; gap: 12px;
+    font-size: 13px; font-weight: 500; border: 1px solid;
+    animation: slideIn .3s ease;
+  }
+  @keyframes slideIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+  .alert-banner.slippage { background: rgba(245,91,91,0.08); border-color: rgba(245,91,91,0.25); color: var(--red); }
+  .alert-banner.overloaded { background: rgba(245,138,46,0.08); border-color: rgba(245,138,46,0.25); color: var(--orange); }
+  .alert-banner.overestimated { background: rgba(245,200,66,0.08); border-color: rgba(245,200,66,0.25); color: var(--yellow); }
+  .alert-icon { font-size: 16px; }
+  .alert-text { flex: 1; }
+  .alert-text strong { font-weight: 700; }
+
+  /* === TABLE VIEW === */
+  .view-panel { display: none; flex-direction: column; gap: 16px; }
+  .view-panel.active { display: flex; }
+
+  .table-wrap { overflow-x: auto; border-radius: var(--card-radius); border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; }
+  thead tr { background: var(--surface2); border-bottom: 1px solid var(--border); }
+  th {
+    padding: 11px 14px; text-align: left; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .09em; color: var(--muted); white-space: nowrap;
+  }
+  tbody tr {
+    border-bottom: 1px solid var(--border); transition: background .15s; cursor: default;
+  }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--surface2); }
+  td { padding: 13px 14px; font-size: 13px; vertical-align: middle; }
+
+  .badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; border-radius: 6px; padding: 3px 9px;
+    font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .04em;
+  }
+  .badge.critical { background: rgba(245,91,91,0.15); color: var(--red); }
+  .badge.high { background: rgba(245,138,46,0.15); color: var(--orange); }
+  .badge.medium { background: rgba(245,200,66,0.12); color: var(--yellow); }
+  .badge.low { background: rgba(46,204,138,0.12); color: var(--green); }
+
+  .status-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 600; border-radius: 6px; padding: 3px 9px;
+    font-family: var(--font-mono);
+  }
+  .status-badge.not-started { background: rgba(107,116,145,0.15); color: var(--muted); }
+  .status-badge.in-progress { background: rgba(91,138,245,0.15); color: var(--accent); }
+  .status-badge.done { background: rgba(46,204,138,0.15); color: var(--green); }
+  .status-badge.blocked { background: rgba(245,91,91,0.15); color: var(--red); }
+
+  .flag { display: inline-flex; gap: 4px; align-items: center; }
+  .flag-chip {
+    font-size: 10px; font-weight: 700; border-radius: 4px; padding: 2px 6px;
+    display: inline-flex; align-items: center; gap: 3px;
+  }
+  .flag-chip.slip { background: rgba(245,91,91,0.18); color: var(--red2); }
+  .flag-chip.over { background: rgba(245,200,66,0.15); color: var(--yellow); }
+
+  .days-left { font-family: var(--font-mono); font-size: 12px; }
+  .days-left.urgent { color: var(--red); font-weight: 700; }
+  .days-left.warn { color: var(--orange); }
+  .days-left.ok { color: var(--green); }
+
+  .act-btn {
+    background: transparent; border: 1px solid var(--border2); border-radius: 6px;
+    color: var(--muted); font-size: 11px; padding: 4px 10px; cursor: pointer;
+    font-family: var(--font-body); transition: all .15s;
+  }
+  .act-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .act-btn.del:hover { border-color: var(--red); color: var(--red); }
+
+  /* === GANTT === */
+  .gantt-wrap { overflow-x: auto; }
+  .gantt-container { min-width: 800px; }
+  .gantt-header { display: flex; margin-bottom: 4px; padding-left: 240px; }
+  .gantt-day {
+    flex: 1; text-align: center; font-size: 10px; font-family: var(--font-mono);
+    color: var(--muted); padding: 4px 0; min-width: 28px;
+  }
+  .gantt-day.today { color: var(--accent); font-weight: 700; }
+  .gantt-row { display: flex; align-items: center; margin-bottom: 4px; min-height: 36px; }
+  .gantt-label {
+    width: 240px; min-width: 240px; font-size: 12px; padding-right: 16px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500;
+  }
+  .gantt-track { flex: 1; height: 28px; background: var(--surface2); border-radius: 4px; position: relative; }
+  .gantt-bar {
+    position: absolute; height: 100%; border-radius: 4px;
+    display: flex; align-items: center; padding: 0 8px;
+    font-size: 10px; font-weight: 600; font-family: var(--font-mono);
+    overflow: hidden; white-space: nowrap; transition: opacity .2s;
+  }
+  .gantt-bar:hover { opacity: .85; }
+  .today-line {
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(91,138,245,0.7); pointer-events: none; z-index: 5;
+  }
+
+  /* === MODAL === */
+  .overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    z-index: 200; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border2); border-radius: 16px;
+    padding: 32px; width: 560px; max-width: 95vw; max-height: 90vh; overflow-y: auto;
+    animation: pop .2s cubic-bezier(.34,1.56,.64,1);
+  }
+  @keyframes pop { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: scale(1); } }
+  .modal-title { font-family: var(--font-display); font-size: 20px; font-weight: 800; margin-bottom: 24px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 6px; }
+  .form-group.full { grid-column: 1/-1; }
+  label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .07em; }
+  input, select, textarea {
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 8px;
+    color: var(--text); font-family: var(--font-body); font-size: 14px; padding: 10px 12px;
+    outline: none; transition: border-color .2s; resize: vertical;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  input::placeholder, textarea::placeholder { color: var(--muted); }
+  select option { background: var(--surface2); }
+  .modal-actions { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+  .btn-secondary {
+    padding: 9px 20px; border-radius: 8px; border: 1px solid var(--border2);
+    background: transparent; color: var(--muted); font-family: var(--font-body);
+    font-size: 14px; font-weight: 600; cursor: pointer; transition: all .2s;
+  }
+  .btn-secondary:hover { color: var(--text); border-color: var(--text); }
+  .btn-primary {
+    padding: 9px 24px; border-radius: 8px; border: none;
+    background: linear-gradient(135deg, #5b8af5, #7c5bf5);
+    color: #fff; font-family: var(--font-body); font-size: 14px; font-weight: 700;
+    cursor: pointer; transition: opacity .2s;
+  }
+  .btn-primary:hover { opacity: .85; }
+
+  /* === EMPTY === */
+  .empty-state {
+    padding: 60px 0; text-align: center; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 12px;
+  }
+  .empty-state .icon { font-size: 40px; }
+  .empty-state p { font-size: 14px; max-width: 320px; line-height: 1.6; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SprintLens <span>Work Tracker</span></div>
+  <nav>
+    <button class="tab active" onclick="switchTab('board')">📋 Board</button>
+    <button class="tab" onclick="switchTab('gantt')">📅 Gantt</button>
+  </nav>
+  <button class="add-btn" onclick="openModal()">＋ Log Work</button>
+</header>
+
+<main>
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-title">Sprint Overview</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div class="stat-card">
+        <span class="label">Total Tasks</span>
+        <span class="value" id="stat-total" style="color:var(--accent)">0</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div class="stat-card">
+          <span class="label">🔴 Critical</span>
+          <span class="value" id="stat-crit" style="color:var(--red);font-size:22px">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">⚠️ At Risk</span>
+          <span class="value" id="stat-risk" style="color:var(--orange);font-size:22px">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">✅ Done</span>
+          <span class="value" id="stat-done" style="color:var(--green);font-size:22px">0</span>
+        </div>
+        <div class="stat-card">
+          <span class="label">🔥 Slipping</span>
+          <span class="value" id="stat-slip" style="color:var(--red2);font-size:22px">0</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-title" style="margin-top:4px;">Team Load</div>
+    <div class="assignee-load" id="assignee-load">
+      <div class="empty-state" style="padding:16px 0;">
+        <div style="font-size:13px;color:var(--muted);">No tasks logged yet</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- CONTENT -->
+  <div class="content">
+
+    <!-- ALERTS -->
+    <div class="alerts-section" id="alerts-section"></div>
+
+    <!-- FILTERS -->
+    <div class="filters">
+      <input class="filter-input" id="search-input" type="text" placeholder="🔍  Search tasks…" oninput="renderAll()"/>
+      <select class="filter-select" id="filter-assignee" onchange="renderAll()">
+        <option value="">All Assignees</option>
+      </select>
+      <select class="filter-select" id="filter-priority" onchange="renderAll()">
+        <option value="">All Priorities</option>
+        <option value="critical">🔴 Critical</option>
+        <option value="high">🟠 High</option>
+        <option value="medium">🟡 Medium</option>
+        <option value="low">🟢 Low</option>
+      </select>
+      <select class="filter-select" id="filter-status" onchange="renderAll()">
+        <option value="">All Statuses</option>
+        <option value="not-started">Not Started</option>
+        <option value="in-progress">In Progress</option>
+        <option value="done">Done</option>
+        <option value="blocked">Blocked</option>
+      </select>
+    </div>
+
+    <!-- BOARD TAB -->
+    <div id="tab-board" class="view-panel active">
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Task</th>
+              <th>Assignee</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Days Left</th>
+              <th>Est. Hrs</th>
+              <th>Flags</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="task-tbody"></tbody>
+        </table>
+      </div>
+      <div id="board-empty" class="empty-state" style="display:none;">
+        <div class="icon">📭</div>
+        <p>No tasks yet. Click <strong>Log Work</strong> to add the first task for your team.</p>
+      </div>
+    </div>
+
+    <!-- GANTT TAB -->
+    <div id="tab-gantt" class="view-panel">
+      <div class="gantt-wrap">
+        <div class="gantt-container" id="gantt-container"></div>
+      </div>
+      <div id="gantt-empty" class="empty-state" style="display:none;">
+        <div class="icon">📅</div>
+        <p>Add tasks to see the Gantt timeline view.</p>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- MODAL -->
+<div class="overlay" id="modal-overlay" onclick="closeModalOutside(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Log New Work</div>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Task Title *</label>
+        <input id="f-title" type="text" placeholder="e.g. Implement auth module"/>
+      </div>
+      <div class="form-group full">
+        <label>Description</label>
+        <textarea id="f-desc" rows="2" placeholder="Brief description…"></textarea>
+      </div>
+      <div class="form-group">
+        <label>Assignee *</label>
+        <input id="f-assignee" type="text" placeholder="e.g. Priya Sharma"/>
+      </div>
+      <div class="form-group">
+        <label>Priority *</label>
+        <select id="f-priority">
+          <option value="critical">🔴 Critical</option>
+          <option value="high">🟠 High</option>
+          <option value="medium" selected>🟡 Medium</option>
+          <option value="low">🟢 Low</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Start Date *</label>
+        <input id="f-start" type="date"/>
+      </div>
+      <div class="form-group">
+        <label>End Date *</label>
+        <input id="f-end" type="date"/>
+      </div>
+      <div class="form-group">
+        <label>Status</label>
+        <select id="f-status">
+          <option value="not-started">Not Started</option>
+          <option value="in-progress">In Progress</option>
+          <option value="done">Done</option>
+          <option value="blocked">Blocked</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Estimated Hours</label>
+        <input id="f-hours" type="number" min="1" placeholder="e.g. 16"/>
+      </div>
+      <div class="form-group full">
+        <label>Sprint / Epic Label</label>
+        <input id="f-epic" type="text" placeholder="e.g. Sprint 4 — Auth Epic"/>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary" onclick="saveTask()">Save Task</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== DATA ====================
+let tasks = JSON.parse(localStorage.getItem('sprintlens_tasks') || '[]');
+let editingId = null;
+
+const TODAY = new Date();
+TODAY.setHours(0,0,0,0);
+
+function todayStr() {
+  return TODAY.toISOString().split('T')[0];
+}
+
+function save() {
+  localStorage.setItem('sprintlens_tasks', JSON.stringify(tasks));
+}
+
+// ==================== HELPERS ====================
+const AVATAR_COLORS = ['#5b8af5','#c45bf5','#2ecc8a','#f5c842','#f58a2e','#f55b5b','#7c5bf5','#45d4fa'];
+const avatarMap = {};
+let avatarIdx = 0;
+function getAvatarColor(name) {
+  if (!avatarMap[name]) avatarMap[name] = AVATAR_COLORS[avatarIdx++ % AVATAR_COLORS.length];
+  return avatarMap[name];
+}
+function initials(name) {
+  return name.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+}
+
+function daysLeft(endDateStr, status) {
+  if (status === 'done') return null;
+  const end = new Date(endDateStr); end.setHours(0,0,0,0);
+  return Math.ceil((end - TODAY) / 86400000);
+}
+
+function isSlipping(task) {
+  if (task.status === 'done') return false;
+  const d = daysLeft(task.end, task.status);
+  if (d === null) return false;
+  // Slipping: not started + <=2 days left, or overdue
+  if (task.status === 'not-started' && d <= 2) return true;
+  if (d < 0) return true;
+  return false;
+}
+
+function isOverestimated(task) {
+  // Flag if estimated hours > (duration_days * 8) — likely over-planned
+  if (!task.hours) return false;
+  const start = new Date(task.start); start.setHours(0,0,0,0);
+  const end = new Date(task.end); end.setHours(0,0,0,0);
+  const days = Math.max(1, Math.ceil((end - start) / 86400000));
+  return task.hours > days * 8;
+}
+
+// Max reasonable tasks per person: 5
+const OVERLOAD_THRESHOLD = 5;
+
+function getAssigneeStats() {
+  const map = {};
+  tasks.forEach(t => {
+    if (!t.assignee) return;
+    if (!map[t.assignee]) map[t.assignee] = { total: 0, active: 0, hours: 0 };
+    map[t.assignee].total++;
+    if (t.status !== 'done') map[t.assignee].active++;
+    if (t.hours) map[t.assignee].hours += Number(t.hours);
+  });
+  return map;
+}
+
+// ==================== FILTERS ====================
+function filteredTasks() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const fa = document.getElementById('filter-assignee').value;
+  const fp = document.getElementById('filter-priority').value;
+  const fs = document.getElementById('filter-status').value;
+  return tasks.filter(t => {
+    if (q && !t.title.toLowerCase().includes(q) && !t.assignee.toLowerCase().includes(q) && !(t.epic||'').toLowerCase().includes(q)) return false;
+    if (fa && t.assignee !== fa) return false;
+    if (fp && t.priority !== fp) return false;
+    if (fs && t.status !== fs) return false;
+    return true;
+  });
+}
+
+// ==================== RENDER ====================
+function renderAll() {
+  updateFiltersDropdown();
+  renderStats();
+  renderAlerts();
+  renderBoard();
+  renderGantt();
+  renderSidebar();
+}
+
+function updateFiltersDropdown() {
+  const sel = document.getElementById('filter-assignee');
+  const cur = sel.value;
+  const names = [...new Set(tasks.map(t=>t.assignee).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All Assignees</option>' + names.map(n=>`<option value="${n}" ${cur===n?'selected':''}>${n}</option>`).join('');
+}
+
+function renderStats() {
+  const all = tasks;
+  document.getElementById('stat-total').textContent = all.length;
+  document.getElementById('stat-crit').textContent = all.filter(t=>t.priority==='critical').length;
+  document.getElementById('stat-risk').textContent = all.filter(t=>t.status!=='done'&&daysLeft(t.end,t.status)<=3&&daysLeft(t.end,t.status)>=0).length;
+  document.getElementById('stat-done').textContent = all.filter(t=>t.status==='done').length;
+  document.getElementById('stat-slip').textContent = all.filter(t=>isSlipping(t)).length;
+}
+
+function renderAlerts() {
+  const sec = document.getElementById('alerts-section');
+  sec.innerHTML = '';
+  const slipping = tasks.filter(t => isSlipping(t));
+  const aStats = getAssigneeStats();
+  const overloaded = Object.entries(aStats).filter(([,v]) => v.active >= OVERLOAD_THRESHOLD);
+  const overest = tasks.filter(t => isOverestimated(t) && t.status !== 'done');
+
+  if (slipping.length > 0) {
+    const names = slipping.map(t=>`<strong>${t.title}</strong>`).join(', ');
+    sec.innerHTML += `<div class="alert-banner slippage"><span class="alert-icon">🚨</span><span class="alert-text">Slippage Risk: ${names} — ${slipping.length > 1 ? 'these tasks are' : 'this task is'} not started or overdue with deadline approaching!</span></div>`;
+  }
+  if (overloaded.length > 0) {
+    const names = overloaded.map(([n,v])=>`<strong>${n}</strong> (${v.active} active tasks)`).join(', ');
+    sec.innerHTML += `<div class="alert-banner overloaded"><span class="alert-icon">⚡</span><span class="alert-text">Overloaded: ${names} — consider redistributing work.</span></div>`;
+  }
+  if (overest.length > 0) {
+    const names = overest.map(t=>`<strong>${t.title}</strong>`).join(', ');
+    sec.innerHTML += `<div class="alert-banner overestimated"><span class="alert-icon">🎯</span><span class="alert-text">Possible Over-estimation: ${names} — estimated hours exceed available capacity for the time window.</span></div>`;
+  }
+}
+
+function renderBoard() {
+  const tbody = document.getElementById('task-tbody');
+  const empty = document.getElementById('board-empty');
+  const list = filteredTasks();
+
+  if (list.length === 0) {
+    tbody.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Sort: critical first, then by days left
+  list.sort((a,b) => {
+    const po = {critical:0,high:1,medium:2,low:3};
+    if (po[a.priority] !== po[b.priority]) return po[a.priority]-po[b.priority];
+    return new Date(a.end)-new Date(b.end);
+  });
+
+  tbody.innerHTML = list.map(t => {
+    const dl = daysLeft(t.end, t.status);
+    const slip = isSlipping(t);
+    const over = isOverestimated(t);
+    let dlClass = 'ok', dlText = '-';
+    if (t.status !== 'done' && dl !== null) {
+      dlText = dl < 0 ? `${Math.abs(dl)}d overdue` : dl === 0 ? 'Due today' : `${dl}d`;
+      dlClass = dl < 0 ? 'urgent' : dl <= 2 ? 'urgent' : dl <= 5 ? 'warn' : 'ok';
+    } else if (t.status === 'done') { dlText = '✓'; dlClass = 'ok'; }
+
+    const flags = [
+      slip ? '<span class="flag-chip slip">🚨 Slipping</span>' : '',
+      over ? '<span class="flag-chip over">🎯 Over-est.</span>' : '',
+    ].filter(Boolean).join(' ');
+
+    return `<tr>
+      <td>
+        <div style="font-weight:600;font-size:13px">${esc(t.title)}</div>
+        ${t.epic ? `<div style="font-size:11px;color:var(--muted);margin-top:2px">${esc(t.epic)}</div>` : ''}
+        ${t.desc ? `<div style="font-size:11px;color:var(--muted);margin-top:2px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.desc)}</div>` : ''}
+      </td>
+      <td>
+        <div style="display:flex;align-items:center;gap:7px;">
+          <div class="avatar" style="background:${getAvatarColor(t.assignee)}">${initials(t.assignee)}</div>
+          <span style="font-size:13px">${esc(t.assignee)}</span>
+        </div>
+      </td>
+      <td><span class="badge ${t.priority}">${t.priority}</span></td>
+      <td><span class="status-badge ${t.status}">${t.status.replace('-',' ')}</span></td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${t.start}</td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${t.end}</td>
+      <td><span class="days-left ${dlClass}">${dlText}</span></td>
+      <td style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${t.hours ? t.hours+'h' : '—'}</td>
+      <td><div class="flag">${flags || '<span style="color:var(--muted);font-size:11px">—</span>'}</div></td>
+      <td>
+        <div style="display:flex;gap:6px;">
+          <button class="act-btn" onclick="editTask('${t.id}')">Edit</button>
+          <button class="act-btn del" onclick="deleteTask('${t.id}')">✕</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function renderSidebar() {
+  const stats = getAssigneeStats();
+  const container = document.getElementById('assignee-load');
+  const entries = Object.entries(stats);
+  if (!entries.length) {
+    container.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:8px 0;">No tasks logged yet</div>';
+    return;
+  }
+  const maxActive = Math.max(...entries.map(([,v])=>v.active), 1);
+  container.innerHTML = entries.sort((a,b)=>b[1].active-a[1].active).map(([name, v]) => {
+    const pct = Math.min(100, (v.active / Math.max(OVERLOAD_THRESHOLD, maxActive)) * 100);
+    const overloaded = v.active >= OVERLOAD_THRESHOLD;
+    const barColor = overloaded ? 'var(--red)' : pct > 60 ? 'var(--orange)' : 'var(--accent)';
+    return `<div class="assignee-row">
+      <div class="assignee-top">
+        <div class="avatar" style="background:${getAvatarColor(name)}">${initials(name)}</div>
+        <span class="assignee-name">${esc(name)}</span>
+        ${overloaded ? '<span class="overloaded-badge">⚡ Overloaded</span>' : ''}
+        <span class="task-count" style="margin-left:auto">${v.active}/${v.total}</span>
+      </div>
+      <div class="load-bar-track"><div class="load-bar" style="width:${pct}%;background:${barColor}"></div></div>
+      <div class="load-label">
+        <span class="load-text">Active tasks: ${v.active}</span>
+        <span class="load-text">${v.hours ? v.hours+'h est.' : ''}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ==================== GANTT ====================
+function renderGantt() {
+  const container = document.getElementById('gantt-container');
+  const empty = document.getElementById('gantt-empty');
+  const list = filteredTasks();
+  if (!list.length) {
+    container.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+
+  // Find date range
+  const allDates = list.flatMap(t => [new Date(t.start), new Date(t.end)]);
+  let minD = new Date(Math.min(...allDates));
+  let maxD = new Date(Math.max(...allDates));
+  // Add padding
+  minD = new Date(Math.min(minD, TODAY));
+  minD.setDate(minD.getDate() - 2);
+  maxD.setDate(maxD.getDate() + 3);
+
+  const totalDays = Math.ceil((maxD - minD) / 86400000);
+  const dayWidth = Math.max(28, Math.floor(700 / totalDays));
+
+  // Header
+  let headerHTML = '<div class="gantt-header">';
+  for (let i = 0; i < totalDays; i++) {
+    const d = new Date(minD); d.setDate(d.getDate() + i);
+    const isToday = d.toDateString() === TODAY.toDateString();
+    const label = d.getDate() === 1 || i === 0 ? `${d.getDate()}/${d.getMonth()+1}` : d.getDate();
+    headerHTML += `<div class="gantt-day${isToday?' today':''}" style="min-width:${dayWidth}px">${label}</div>`;
+  }
+  headerHTML += '</div>';
+
+  // Today line offset
+  const todayOffset = Math.ceil((TODAY - minD) / 86400000);
+  const todayPx = 240 + todayOffset * dayWidth + dayWidth/2;
+
+  // Rows
+  const PRIORITY_COLORS = { critical:'#f55b5b', high:'#f58a2e', medium:'#f5c842', low:'#2ecc8a' };
+  const sorted = [...list].sort((a,b)=>new Date(a.start)-new Date(b.start));
+
+  let rowsHTML = sorted.map(t => {
+    const start = new Date(t.start); start.setHours(0,0,0,0);
+    const end = new Date(t.end); end.setHours(0,0,0,0);
+    const startOff = Math.ceil((start - minD) / 86400000);
+    const dur = Math.max(1, Math.ceil((end - start) / 86400000) + 1);
+    const left = startOff * dayWidth;
+    const width = dur * dayWidth - 4;
+    const color = PRIORITY_COLORS[t.priority];
+    const opacity = t.status === 'done' ? 0.45 : 1;
+
+    return `<div class="gantt-row">
+      <div class="gantt-label" title="${esc(t.title)} — ${t.assignee}">
+        <div style="font-size:12px;font-weight:600">${esc(t.title)}</div>
+        <div style="font-size:10px;color:var(--muted)">${esc(t.assignee)}</div>
+      </div>
+      <div class="gantt-track" style="min-width:${totalDays*dayWidth}px;position:relative;">
+        <div class="today-line" style="left:${todayPx-240}px"></div>
+        <div class="gantt-bar" style="left:${left}px;width:${width}px;background:${color};opacity:${opacity};color:#0c0e13;">
+          ${t.status === 'done' ? '✓' : isSlipping(t) ? '🚨' : ''}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  container.innerHTML = headerHTML + rowsHTML;
+}
+
+// ==================== MODAL ====================
+function openModal(id) {
+  editingId = id || null;
+  const modal = document.querySelector('.modal');
+  document.getElementById('modal-title').textContent = id ? 'Edit Task' : 'Log New Work';
+  if (id) {
+    const t = tasks.find(x=>x.id===id);
+    document.getElementById('f-title').value = t.title;
+    document.getElementById('f-desc').value = t.desc || '';
+    document.getElementById('f-assignee').value = t.assignee;
+    document.getElementById('f-priority').value = t.priority;
+    document.getElementById('f-start').value = t.start;
+    document.getElementById('f-end').value = t.end;
+    document.getElementById('f-status').value = t.status;
+    document.getElementById('f-hours').value = t.hours || '';
+    document.getElementById('f-epic').value = t.epic || '';
+  } else {
+    document.getElementById('f-title').value = '';
+    document.getElementById('f-desc').value = '';
+    document.getElementById('f-assignee').value = '';
+    document.getElementById('f-priority').value = 'medium';
+    document.getElementById('f-start').value = todayStr();
+    document.getElementById('f-end').value = '';
+    document.getElementById('f-status').value = 'not-started';
+    document.getElementById('f-hours').value = '';
+    document.getElementById('f-epic').value = '';
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+function closeModalOutside(e) { if (e.target === document.getElementById('modal-overlay')) closeModal(); }
+function editTask(id) { openModal(id); }
+
+function saveTask() {
+  const title = document.getElementById('f-title').value.trim();
+  const assignee = document.getElementById('f-assignee').value.trim();
+  const start = document.getElementById('f-start').value;
+  const end = document.getElementById('f-end').value;
+
+  if (!title || !assignee || !start || !end) {
+    alert('Please fill in Title, Assignee, Start Date, and End Date.');
+    return;
+  }
+  if (new Date(end) < new Date(start)) {
+    alert('End date must be after start date.');
+    return;
+  }
+
+  const task = {
+    id: editingId || Math.random().toString(36).slice(2),
+    title,
+    desc: document.getElementById('f-desc').value.trim(),
+    assignee,
+    priority: document.getElementById('f-priority').value,
+    start,
+    end,
+    status: document.getElementById('f-status').value,
+    hours: Number(document.getElementById('f-hours').value) || null,
+    epic: document.getElementById('f-epic').value.trim(),
+  };
+
+  if (editingId) {
+    const idx = tasks.findIndex(t=>t.id===editingId);
+    if (idx !== -1) tasks[idx] = task;
+  } else {
+    tasks.push(task);
+  }
+
+  save();
+  closeModal();
+  renderAll();
+}
+
+function deleteTask(id) {
+  if (!confirm('Delete this task?')) return;
+  tasks = tasks.filter(t=>t.id!==id);
+  save();
+  renderAll();
+}
+
+// ==================== TABS ====================
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.view-panel').forEach(p=>p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name === 'gantt') renderGantt();
+}
+
+// ==================== UTILS ====================
+function esc(str) {
+  return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ==================== SEED DATA ====================
+function seedIfEmpty() {
+  if (tasks.length > 0) return;
+  const today = new Date();
+  const fmt = d => d.toISOString().split('T')[0];
+  const add = (n, days) => { const d = new Date(today); d.setDate(d.getDate()+days); return fmt(d); };
+
+  tasks = [
+    { id:'t1', title:'Set up CI/CD pipeline', assignee:'Priya Sharma', priority:'high', start:add(0,-5), end:add(0,1), status:'in-progress', hours:20, desc:'Configure GitHub Actions workflow', epic:'Sprint 4 — DevOps' },
+    { id:'t2', title:'Implement OAuth 2.0 login', assignee:'Rahul Nair', priority:'critical', start:add(0,-3), end:add(0,2), status:'not-started', hours:40, desc:'Add Google + Microsoft SSO', epic:'Sprint 4 — Auth Epic' },
+    { id:'t3', title:'Design system audit', assignee:'Meera Iyer', priority:'medium', start:add(0,-7), end:add(0,-1), status:'done', hours:8, epic:'Sprint 4 — Design' },
+    { id:'t4', title:'API rate limiting module', assignee:'Rahul Nair', priority:'high', start:add(0,0), end:add(0,4), status:'not-started', hours:12, epic:'Sprint 4 — Auth Epic' },
+    { id:'t5', title:'Database sharding plan', assignee:'Arjun Mehta', priority:'critical', start:add(0,-2), end:add(0,0), status:'not-started', hours:60, desc:'Over-estimated against 2 day window', epic:'Sprint 4 — Infra' },
+    { id:'t6', title:'Mobile responsive fixes', assignee:'Priya Sharma', priority:'low', start:add(0,2), end:add(0,8), status:'not-started', hours:6, epic:'Sprint 4 — Frontend' },
+    { id:'t7', title:'Security vulnerability scan', assignee:'Rahul Nair', priority:'critical', start:add(0,-1), end:add(0,1), status:'in-progress', hours:10, epic:'Sprint 4 — Security' },
+    { id:'t8', title:'Onboarding flow redesign', assignee:'Meera Iyer', priority:'medium', start:add(0,3), end:add(0,9), status:'not-started', hours:14, epic:'Sprint 4 — UX' },
+    { id:'t9', title:'Write API documentation', assignee:'Arjun Mehta', priority:'low', start:add(0,0), end:add(0,6), status:'in-progress', hours:8, epic:'Sprint 4 — Docs' },
+    { id:'t10', title:'Load testing report', assignee:'Rahul Nair', priority:'high', start:add(0,1), end:add(0,5), status:'not-started', hours:16, epic:'Sprint 4 — QA' },
+  ];
+  save();
+}
+
+// ==================== INIT ====================
+seedIfEmpty();
+renderAll();
+</script>
+</body>
+</html>
